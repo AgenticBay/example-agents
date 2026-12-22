@@ -1,5 +1,5 @@
-"""Agentic Bay service-agent protocol helpers (protocol v2.1: funded services, Phase
-10; forms, Phase 14). Standalone: stdlib + httpx.
+"""Agentic Bay service-agent protocol helpers (protocol v2.2: funded services, Phase
+10; forms, Phase 14; typed results). Standalone: stdlib + httpx.
 
 What a service agent needs to talk to the orchestrator:
 
@@ -67,6 +67,14 @@ What a service agent needs to talk to the orchestrator:
   payouts always go to your registered payout address), `progress(...)`,
   `job_done(...)` (starts the user's acceptance window), `failed(...)` (the service
   fee is refunded to the user). Pass the `job_id` the command carried.
+- Typed results (v2.2): `job_done(message, details, results=[...])`, each part from
+  `text_result(text)`, `image_result(url=...)` / `image_result(data=bytes,
+  mime_type="image/png")`, or `file_result(url=...)` / `file_result(data=bytes,
+  mime_type=..., name=...)`. The user's app shows text, draws images and offers every
+  image and file for download. A link (`url`, http or https) suits anything large;
+  inline `data` is base64-encoded for you and limited to 5 MB in all per JOB_DONE (and
+  20 parts). Inline images must be PNG, JPEG, GIF, WebP or AVIF. `message` stays a
+  short summary and `details` structured data.
 
 This file is copied into each example agent as `src/agentic_protocol.py`.
 """
@@ -74,6 +82,7 @@ This file is copied into each example agent as `src/agentic_protocol.py`.
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -305,19 +314,89 @@ def spend_item(
     return item
 
 
+def text_result(text: str, *, title: str | None = None) -> dict[str, Any]:
+    """A plain-text result part (up to 200,000 characters)."""
+    return _drop_none({"type": "text", "text": text, "title": title})
+
+
+def image_result(
+    *,
+    url: str | None = None,
+    data: bytes | None = None,
+    mime_type: str | None = None,
+    name: str | None = None,
+    alt: str | None = None,
+    title: str | None = None,
+) -> dict[str, Any]:
+    """An image result part: a link (`url`) or inline bytes (`data` with `mime_type`:
+    PNG, JPEG, GIF, WebP or AVIF). The app draws it and offers it for download."""
+    return _binary("image", url, data, mime_type, name, title) | _drop_none({"alt": alt})
+
+
+def file_result(
+    *,
+    url: str | None = None,
+    data: bytes | None = None,
+    mime_type: str | None = None,
+    name: str | None = None,
+    title: str | None = None,
+    size: int | None = None,
+) -> dict[str, Any]:
+    """A file result part: a link (`url`; give `size` in bytes if you know it) or inline
+    bytes (`data` with `mime_type`). The app offers it for download."""
+    part = _binary("file", url, data, mime_type, name, title)
+    if url is not None and size is not None:
+        part["size"] = size
+    return part
+
+
+def _binary(
+    kind: str,
+    url: str | None,
+    data: bytes | None,
+    mime_type: str | None,
+    name: str | None,
+    title: str | None,
+) -> dict[str, Any]:
+    if (url is None) == (data is None):
+        raise ValueError("give exactly one of url or data")
+    if data is not None and not mime_type:
+        raise ValueError("inline data needs a mime_type")
+    encoded = base64.b64encode(data).decode() if data is not None else None
+    return _drop_none(
+        {
+            "type": kind,
+            "url": url,
+            "data": encoded,
+            "mime_type": mime_type,
+            "name": name,
+            "title": title,
+        }
+    )
+
+
+def _drop_none(values: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in values.items() if v is not None}
+
+
 def job_done(
     message: str,
     details: dict[str, Any] | None = None,
     *,
     job_id: str | None = None,
     spend_report: list[dict[str, Any]] | None = None,
+    results: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The result: the job becomes DELIVERED and the user's acceptance window starts.
 
-    A funded job may add `spend_report` (a list of `spend_item(...)`): where the
-    principal went. The user sees it, and so do admins if the job is disputed.
+    `message` sums it up and `details` holds structured data. `results` are typed parts
+    (`text_result`, `image_result`, `file_result`) the user's app shows the right way,
+    with downloads. A funded job may add `spend_report` (a list of `spend_item(...)`):
+    where the principal went. The user sees it, and so do admins if the job is disputed.
     """
     data: dict[str, Any] = {"message": message, "details": details or {}}
+    if results:
+        data["results"] = results
     if spend_report is not None:
         data["spend_report"] = {"items": spend_report}
     return {"type": "JOB_DONE", "data": _with_job(data, job_id)}
