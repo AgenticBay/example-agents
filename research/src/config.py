@@ -15,8 +15,16 @@ class Settings(BaseSettings):
     FUNDED_ACTIONS: bool = False
     PURCHASE_MAX_PRINCIPAL: str = "50.00"
 
-    # Anthropic
-    ANTHROPIC_API_KEY: str
+    # LLM (src/llm.py): deepseek | openai | openai-compatible | anthropic
+    LLM_PROVIDER: str = "deepseek"
+    # Empty: the provider's default (deepseek-flash, claude-haiku-5-5); required otherwise
+    LLM_MODEL: str = ""
+    LLM_API_KEY: str = ""
+    # Empty: the provider's endpoint; required for openai-compatible (e.g. Ollama's /v1)
+    LLM_BASE_URL: str = ""
+    LLM_TIMEOUT_SECONDS: float = 120.0
+    # Read only when LLM_PROVIDER=anthropic and LLM_API_KEY is empty (older .env files)
+    ANTHROPIC_API_KEY: str = ""
 
     # Service
     PORT: int = 7001

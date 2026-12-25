@@ -8,7 +8,8 @@
 # one instance; give it a bigger machine rather than more copies.
 #
 # Settings come from the environment, or from .env in this folder (src/config.py).
-# Required: ORCHESTRATOR_API_KEY, ANTHROPIC_API_KEY. Set CMC_API_KEY too: without it the
+# Required: ORCHESTRATOR_API_KEY, LLM_API_KEY (LLM_PROVIDER/LLM_MODEL
+# pick the model: deepseek-flash by default). Set CMC_API_KEY too: without it the
 # agent starts, but /health reports it and market actions fail (CMC_KEYLESS=true is
 # for development only).
 #

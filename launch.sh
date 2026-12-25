@@ -15,7 +15,7 @@
 #
 # Each agent gets its own .venv (created with uv, dependencies from
 # requirements.txt) and needs a .env: a missing one is copied from .env.example,
-# but ORCHESTRATOR_API_KEY (and ANTHROPIC_API_KEY / CMC_API_KEY where used) must be filled in.
+# but ORCHESTRATOR_API_KEY (and LLM_API_KEY / CMC_API_KEY where used) must be filled in.
 set -euo pipefail
 
 cd "$(dirname "$0")"

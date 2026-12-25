@@ -99,9 +99,10 @@ async def health() -> dict:
     Unauthenticated liveness endpoint. Must respond within 3 seconds.
     Returns at minimum: status ("ok"|"degraded"), ready (bool).
     """
-    from .config import settings
+    from . import llm
 
-    dependencies_ok = bool(settings.ANTHROPIC_API_KEY)
+    problem = llm.config_problem()
+    dependencies_ok = problem is None
     active = session_manager.active_count
     uptime = int(time.monotonic() - _startup_time) if _startup_time else 0
 
@@ -113,7 +114,7 @@ async def health() -> dict:
             "version": VERSION,
             "uptime_seconds": uptime,
             "active_sessions": active,
-            "reason": "ANTHROPIC_API_KEY is not configured",
+            "reason": problem,
         }
 
     return {
@@ -123,5 +124,5 @@ async def health() -> dict:
         "version": VERSION,
         "uptime_seconds": uptime,
         "active_sessions": active,
-        "dependencies": {"anthropic": "ok"},
+        "dependencies": {"llm": f"{llm.provider()}/{llm.model()}"},
     }

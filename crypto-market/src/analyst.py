@@ -1,4 +1,4 @@
-"""The written analysis (Claude Haiku 5.5) from CoinMarketCap figures.
+"""The written analysis (the configured LLM, see llm.py) from CoinMarketCap figures.
 
 The agent sells analysis, not a data feed: the model reads the figures and writes
 prose; the deliverable doesn't reproduce CMC's tables. Every deliverable ends with
@@ -12,14 +12,11 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from anthropic import AsyncAnthropic
-
-from .config import settings
+from . import llm
 
 logger = logging.getLogger(__name__)
 
 ATTRIBUTION = "Data provided by CoinMarketCap.com"
-MODEL = "claude-haiku-5-5"
 
 SYSTEM_PROMPT = """You are a careful crypto market analyst. You receive figures from
 CoinMarketCap as JSON and write a short analysis for a non-specialist reader.
@@ -43,18 +40,9 @@ COIN_BRIEF_TASK = """Write a brief on this one coin (150-300 words) with these s
 Price context, Recent moves (1h, 24h, 7d, 30d), Volume and liquidity, Market position
 (rank, market cap, dominance), What to watch."""
 
-_client: AsyncAnthropic | None = None
-
 
 class AnalysisError(Exception):
     """The model wrote no usable analysis."""
-
-
-def _get_client() -> AsyncAnthropic:
-    global _client
-    if _client is None:
-        _client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
-    return _client
 
 
 def attribution_line(as_of: datetime | None = None) -> str:
@@ -69,23 +57,9 @@ async def write_analysis(task: str, figures: dict[str, Any], *, focus: str | Non
         prompt += f"\n\nThe reader is especially interested in: {focus}"
     prompt += "\n\nFigures (JSON):\n" + json.dumps(figures, default=str)
 
-    message = await _get_client().messages.create(
-        model=MODEL,
-        # Haiku 5.5 thinks before answering and the thinking counts toward
-        # max_tokens; low effort keeps it short and the ceiling leaves room for it.
-        max_tokens=6000,
-        output_config={"effort": "low"},
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    if message.stop_reason == "refusal":
-        raise AnalysisError("The model declined to write this analysis.")
-    # The reply can start with a thinking block: the analysis is the text blocks.
-    text = "".join(block.text for block in message.content if block.type == "text").strip()
-    if not text or message.stop_reason == "max_tokens":
-        raise AnalysisError(
-            f"The model returned no complete analysis (stop_reason={message.stop_reason})."
-        )
+    try:
+        text = await llm.complete(system=SYSTEM_PROMPT, prompt=prompt, max_tokens=6000)
+    except llm.LLMError as exc:
+        raise AnalysisError(str(exc)) from exc
     logger.info("Wrote an analysis of %d characters", len(text))
     return text

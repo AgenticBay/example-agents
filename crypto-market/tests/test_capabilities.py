@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -54,40 +53,35 @@ def test_health_is_degraded_without_a_coinmarketcap_key(client, monkeypatch):
     assert "CMC_API_KEY" in body["reason"]
 
 
-class FakeMessages:
-    def __init__(self, content, stop_reason="end_turn"):
-        self.reply = SimpleNamespace(content=content, stop_reason=stop_reason)
-        self.kwargs = {}
+class FakeComplete:
+    """`llm.complete`, recorded; raises `error` when given one."""
 
-    async def create(self, **kwargs):
+    def __init__(self, text="", error=None):
+        self.text, self.error, self.kwargs = text, error, {}
+
+    async def __call__(self, **kwargs):
         self.kwargs = kwargs
-        return self.reply
-
-
-def fake_client(monkeypatch, content, stop_reason="end_turn"):
-    messages = FakeMessages(content, stop_reason)
-    monkeypatch.setattr(analyst, "_client", SimpleNamespace(messages=messages))
-    return messages
+        if self.error:
+            raise self.error
+        return self.text
 
 
 @pytest.mark.asyncio
-async def test_the_analysis_reads_only_text_blocks(monkeypatch):
-    messages = fake_client(
-        monkeypatch,
-        [SimpleNamespace(type="thinking", thinking="..."), SimpleNamespace(type="text", text="## Trend\nUp.")],
-    )
+async def test_the_analysis_is_written_by_the_configured_llm(monkeypatch):
+    complete = FakeComplete("## Trend\nUp.")
+    monkeypatch.setattr(analyst.llm, "complete", complete)
 
     text = await write_analysis("Write a brief.", {"price_usd": 1}, focus="fees")
 
     assert text == "## Trend\nUp."
-    assert messages.kwargs["model"] == "claude-haiku-5-5"
-    assert messages.kwargs["output_config"] == {"effort": "low"}
-    assert "fees" in messages.kwargs["messages"][0]["content"]
+    assert complete.kwargs["system"] == analyst.SYSTEM_PROMPT
+    assert complete.kwargs["max_tokens"] == 6000
+    assert "fees" in complete.kwargs["prompt"] and '"price_usd": 1' in complete.kwargs["prompt"]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
-async def test_a_refusal_or_a_cut_off_analysis_is_an_error(monkeypatch, stop_reason):
-    fake_client(monkeypatch, [SimpleNamespace(type="text", text="partial")], stop_reason)
-    with pytest.raises(AnalysisError):
+async def test_a_refusal_or_a_cut_off_analysis_is_an_error(monkeypatch):
+    error = analyst.llm.LLMError("The model declined to answer.")
+    monkeypatch.setattr(analyst.llm, "complete", FakeComplete(error=error))
+    with pytest.raises(AnalysisError, match="declined"):
         await write_analysis("Write a brief.", {})

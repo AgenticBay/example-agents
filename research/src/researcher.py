@@ -4,14 +4,13 @@ import logging
 from urllib.parse import urlparse
 
 import httpx
-from anthropic import AsyncAnthropic
 from bs4 import BeautifulSoup
 
+from . import llm
 from .config import settings
 
 logger = logging.getLogger(__name__)
 
-_client: AsyncAnthropic | None = None
 
 MAX_TOPIC_LENGTH = 500
 MAX_SOURCES = 8
@@ -35,13 +34,6 @@ summary, key_findings, source_notes, risks_and_limitations, follow_up_questions.
 
 class ResearchError(ValueError):
     """Raised for expected research failures that should be shown to callers."""
-
-
-def _get_client() -> AsyncAnthropic:
-    global _client
-    if _client is None:
-        _client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
-    return _client
 
 
 def validate_research_request(
@@ -170,40 +162,21 @@ async def run_research(
     depth: str = "standard",
     max_sources: int = 5,
 ) -> dict:
-    """Research a topic using optional supplied URLs and Claude synthesis."""
+    """Research a topic using optional supplied URLs and the configured LLM's synthesis."""
     request = validate_research_request(topic, sources, depth, max_sources)
     fetched_sources = [
         await _fetch_source(source_url) for source_url in request["sources"]
     ]
 
-    # Haiku 5.5 thinks before answering and the thinking counts toward max_tokens,
-    # so the ceilings leave room for it; low effort keeps that thinking short.
     max_tokens = {"brief": 4000, "standard": 8000, "deep": 16000}[request["depth"]]
-    message = await _get_client().messages.create(
-        model="claude-haiku-5-5",
-        max_tokens=max_tokens,
-        output_config={"effort": "low"},
-        system=RESEARCH_SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": _build_user_prompt(
-                    request["topic"],
-                    request["depth"],
-                    fetched_sources,
-                ),
-            }
-        ],
-    )
-
-    if message.stop_reason == "refusal":
-        raise ResearchError("The model declined to research this topic.")
-    # The reply can start with a thinking block: the report is the text blocks.
-    report = "".join(block.text for block in message.content if block.type == "text")
-    if not report or message.stop_reason == "max_tokens":
-        raise ResearchError(
-            f"The model returned no complete report (stop_reason={message.stop_reason})."
+    try:
+        report = await llm.complete(
+            system=RESEARCH_SYSTEM_PROMPT,
+            prompt=_build_user_prompt(request["topic"], request["depth"], fetched_sources),
+            max_tokens=max_tokens,
         )
+    except llm.LLMError as exc:
+        raise ResearchError(f"Research failed: {exc}") from exc
     return {
         "topic": request["topic"],
         "depth": request["depth"],

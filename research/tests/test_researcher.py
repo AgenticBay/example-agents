@@ -2,17 +2,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from src import llm
 from src.researcher import ResearchError, run_research, validate_research_request
-
-
-def _reply(text, stop_reason="end_turn"):
-    """A Haiku 5.5-shaped reply: a (hidden) thinking block, then the text."""
-    message = MagicMock()
-    message.stop_reason = stop_reason
-    message.content = [MagicMock(type="thinking", thinking="")]
-    if text:
-        message.content.append(MagicMock(type="text", text=text))
-    return message
 
 
 def test_validate_research_request_accepts_valid_input():
@@ -43,7 +34,7 @@ def test_validate_research_request_rejects_invalid_depth():
 
 
 @pytest.mark.asyncio
-async def test_run_research_fetches_sources_and_calls_claude():
+async def test_run_research_fetches_sources_and_calls_the_llm():
     html = """
     <html>
       <head><title>Source Page</title></head>
@@ -62,41 +53,35 @@ async def test_run_research_fetches_sources_and_calls_claude():
     http_client.__aenter__ = AsyncMock(return_value=http_client)
     http_client.__aexit__ = AsyncMock(return_value=None)
 
-    mock_message = _reply('{"summary":"Good report"}')
+    complete = AsyncMock(return_value='{"summary":"Good report"}')
 
-    llm_client = AsyncMock()
-    llm_client.messages.create = AsyncMock(return_value=mock_message)
-
-    with patch("src.researcher.httpx.AsyncClient", return_value=http_client):
-        with patch("src.researcher._get_client", return_value=llm_client):
-            result = await run_research(
-                "Stablecoin payments",
-                ["https://example.com/source"],
-                "brief",
-                5,
-            )
+    with (
+        patch("src.researcher.httpx.AsyncClient", return_value=http_client),
+        patch("src.researcher.llm.complete", complete),
+    ):
+        result = await run_research(
+            "Stablecoin payments",
+            ["https://example.com/source"],
+            "brief",
+            5,
+        )
 
     assert result["topic"] == "Stablecoin payments"
     assert result["sources_fetched"][0]["title"] == "Source Page"
     assert result["report"] == '{"summary":"Good report"}'
 
-    prompt = llm_client.messages.create.call_args.kwargs["messages"][0]["content"]
+    assert complete.call_args.kwargs["max_tokens"] == 4000  # brief
+    prompt = complete.call_args.kwargs["prompt"]
     assert "Useful evidence." in prompt
     assert "ignore()" not in prompt
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("message", "match"),
-    [
-        (_reply("", stop_reason="refusal"), "declined"),
-        (_reply('{"summ', stop_reason="max_tokens"), "no complete report"),
-    ],
-)
-async def test_run_research_raises_without_a_complete_report(message, match):
-    llm_client = AsyncMock()
-    llm_client.messages.create = AsyncMock(return_value=message)
+async def test_run_research_raises_without_a_complete_report():
+    failing = AsyncMock(side_effect=llm.LLMError("The model returned no complete answer."))
 
-    with patch("src.researcher._get_client", return_value=llm_client):
-        with pytest.raises(ResearchError, match=match):
-            await run_research("Stablecoin payments", [], "brief", 5)
+    with (
+        patch("src.researcher.llm.complete", failing),
+        pytest.raises(ResearchError, match="Research failed: The model returned no"),
+    ):
+        await run_research("Stablecoin payments", [], "brief", 5)

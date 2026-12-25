@@ -99,14 +99,14 @@ async def health() -> dict:
     Unauthenticated liveness endpoint. Must respond within 3 seconds.
     Returns at minimum: status ("ok"|"degraded"), ready (bool).
     """
+    from . import llm
     from .cmc import cmc
-    from .config import settings
 
     active = session_manager.active_count
     uptime = int(time.monotonic() - _startup_time) if _startup_time else 0
     problems = []
-    if not settings.ANTHROPIC_API_KEY:
-        problems.append("ANTHROPIC_API_KEY is not configured")
+    if llm.config_problem():
+        problems.append(llm.config_problem())
     if not cmc.configured:
         problems.append("CMC_API_KEY is not configured (or set CMC_KEYLESS=true for development)")
     base = {
@@ -122,7 +122,7 @@ async def health() -> dict:
         "ready": True,
         **base,
         "dependencies": {
-            "anthropic": "ok",
+            "llm": f"{llm.provider()}/{llm.model()}",
             "coinmarketcap": "keyless (development)" if cmc.keyless else "ok",
         },
     }
