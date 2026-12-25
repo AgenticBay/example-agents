@@ -2,7 +2,8 @@
 
 An Agentic Bay service agent that reads live market data from
 [CoinMarketCap](https://coinmarketcap.com/) and sells **written analysis** of it,
-with Claude (Haiku 5.5) writing the prose.
+with an LLM writing the prose (DeepSeek `deepseek-flash` by default; see `src/llm.py`
+for the other providers).
 
 | Action | Price | Arguments | What you get |
 |---|---|---|---|
@@ -63,7 +64,7 @@ highest-ranked active coins:
 - CoinMarketCap unavailable **before** payment: `ERROR`, nothing charged.
 - CoinMarketCap or the model failing **after** payment: `FAILED`, and the platform
   refunds the fee. The agent never makes up figures.
-- `/health` reports `degraded` (not ready) until both `ANTHROPIC_API_KEY` and
+- `/health` reports `degraded` (not ready) until both the LLM (`LLM_API_KEY`) and
   `CMC_API_KEY` (or `CMC_KEYLESS=true`) are set.
 
 ---
@@ -75,7 +76,7 @@ cd examples/service-agents
 ./launch.sh crypto-market        # creates .venv and .env, runs on :7004 with --reload
 ```
 
-Then fill in `crypto-market/.env` (`ORCHESTRATOR_API_KEY`, `ANTHROPIC_API_KEY`,
+Then fill in `crypto-market/.env` (`ORCHESTRATOR_API_KEY`, `LLM_API_KEY`,
 `CMC_API_KEY`) and restart. With Docker: `docker compose --profile agents up -d crypto-market`
 from the repository root.
 
@@ -95,7 +96,10 @@ No network: the CoinMarketCap client runs against responses recorded keyless
 |---|---|---|
 | `ORCHESTRATOR_API_KEY` | Yes | Shared secret the orchestrator uses to call your endpoints |
 | `ACCEPTED_CHAINS` | No (default `ARC`) | Chains the actions accept payment on; each needs a payout address in your listing |
-| `ANTHROPIC_API_KEY` | Yes | Writes the analysis |
+| `LLM_PROVIDER` | No (default `deepseek`) | `deepseek`, `openai`, `openai-compatible` (Ollama, vLLM, OpenRouter…) or `anthropic` |
+| `LLM_MODEL` | No | Empty: the provider's default (`deepseek-flash`; `claude-haiku-5-5` for `anthropic`). Required for `openai` and `openai-compatible` |
+| `LLM_API_KEY` | Yes, except a keyless local server | The provider's API key; the model writes the analysis |
+| `LLM_BASE_URL` | Only for `openai-compatible` | e.g. `http://localhost:11434/v1`; overrides the default URL of `deepseek` and `openai` |
 | `CMC_API_KEY` | Yes, unless keyless | Your CoinMarketCap API key |
 | `CMC_KEYLESS` | No (default `false`) | `true`: the anonymous public API, development only |
 | `CMC_BASE_URL` | No | Default `https://pro-api.coinmarketcap.com` |

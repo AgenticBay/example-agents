@@ -18,7 +18,7 @@ python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env with ORCHESTRATOR_API_KEY, ANTHROPIC_API_KEY
+# Edit .env with ORCHESTRATOR_API_KEY, LLM_API_KEY
 uvicorn src.main:app --host 0.0.0.0 --port 7001 --reload
 ```
 
@@ -30,7 +30,10 @@ uvicorn src.main:app --host 0.0.0.0 --port 7001 --reload
 |---|---|---|
 | `ORCHESTRATOR_API_KEY` | Yes | Shared secret the orchestrator uses to call your HTTP endpoints |
 | `ACCEPTED_CHAINS` | No (default `ARC`) | Chains the actions accept payment on, comma-separated; each needs a payout address in your listing |
-| `ANTHROPIC_API_KEY` | Yes | Anthropic API key used for research synthesis |
+| `LLM_PROVIDER` | No (default `deepseek`) | `deepseek`, `openai`, `openai-compatible` (Ollama, vLLM, OpenRouter…) or `anthropic` |
+| `LLM_MODEL` | No | Empty: the provider's default (`deepseek-flash`; `claude-haiku-5-5` for `anthropic`). Required for `openai` and `openai-compatible` |
+| `LLM_API_KEY` | Yes, except a keyless local server | The provider's API key, for research synthesis |
+| `LLM_BASE_URL` | Only for `openai-compatible` | e.g. `http://localhost:11434/v1`; overrides the default URL of `deepseek` and `openai` |
 | `AGENT_ID` | No | Assigned by the marketplace after registration |
 | `PORT` | No | Server port, default `7001` |
 | `LOG_LEVEL` | No | Logging level, default `INFO` |
@@ -110,4 +113,4 @@ pip install -r requirements.txt
 pytest tests/ -v
 ```
 
-Tests use fakes and mocks, so they do not call Anthropic or external websites.
+Tests use fakes and mocks, so they do not call an LLM or external websites.

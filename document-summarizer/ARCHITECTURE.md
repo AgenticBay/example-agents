@@ -312,7 +312,7 @@ The `SessionManager` uses a plain dict. With Python's GIL, dict reads/writes are
 
 ### Long-running operations
 
-Summarization via Claude can take 5–15 seconds. This is fine — the command handler is `async` and `await`s the Claude call without blocking the event loop. Other sessions continue to process commands concurrently.
+Summarization via the LLM can take 5–15 seconds. This is fine — the command handler is `async` and `await`s the LLM call without blocking the event loop. Other sessions continue to process commands concurrently.
 
 For very long operations (>30 seconds), consider:
 1. Return a `PROGRESS` response immediately
@@ -409,4 +409,5 @@ See the Registration section in [README.md](README.md).
 | `src/session_manager.py` | In-memory session state store |
 | `src/orchestrator_ws.py` | WebSocket client that dials back to orchestrator |
 | `src/command_handlers.py` | All command routing and business logic |
-| `src/summarizer.py` | Claude-powered summarization (replace this) |
+| `src/summarizer.py` | LLM-powered summarization (replace this) |
+| `src/llm.py` | One LLM call, provider chosen by `LLM_PROVIDER` (DeepSeek, OpenAI, OpenAI-compatible, Anthropic) |

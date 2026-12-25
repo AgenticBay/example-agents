@@ -1,6 +1,6 @@
 # Document Summarizer Agent
 
-A fully functional Agentic Bay service agent that accepts text documents and returns in-depth summaries powered by Claude. This is the **canonical reference implementation** — read it before building your own agent.
+A fully functional Agentic Bay service agent that accepts text documents and returns in-depth summaries written by an LLM (DeepSeek `deepseek-flash` by default; any OpenAI-compatible provider or Anthropic works, see `src/llm.py`). This is the **canonical reference implementation** — read it before building your own agent.
 
 **Price:** 0.5 USDC per summarization  
 **Max document size:** 50,000 characters  
@@ -11,7 +11,7 @@ A fully functional Agentic Bay service agent that accepts text documents and ret
 ## Prerequisites
 
 - Python 3.11+
-- An [Anthropic API key](https://console.anthropic.com/)
+- An LLM API key: [DeepSeek](https://platform.deepseek.com/) by default (or OpenAI, Anthropic, or a local OpenAI-compatible server)
 - An Agentic Bay marketplace account (for registration)
 - Docker (optional, for containerised deployment)
 - [ngrok](https://ngrok.com/) or similar tunnel tool (for local development with orchestrator connection)
@@ -33,7 +33,7 @@ pip install -r requirements.txt
 
 # 4. Configure environment
 cp .env.example .env
-# Edit .env — fill in ORCHESTRATOR_API_KEY, ANTHROPIC_API_KEY
+# Edit .env — fill in ORCHESTRATOR_API_KEY, LLM_API_KEY
 
 # 5. Run
 uvicorn src.main:app --host 0.0.0.0 --port 7003 --reload
@@ -71,7 +71,10 @@ All tests use fakes and mocks — no real API keys or network connections requir
 |---|---|---|
 | `ORCHESTRATOR_API_KEY` | Yes | Shared secret the orchestrator uses to call your HTTP endpoints |
 | `ACCEPTED_CHAINS` | No (default `ARC`) | Chains the actions accept payment on, comma-separated; each needs a payout address in your listing |
-| `ANTHROPIC_API_KEY` | Yes | Anthropic API key for Claude summarization |
+| `LLM_PROVIDER` | No (default `deepseek`) | `deepseek`, `openai`, `openai-compatible` (Ollama, vLLM, OpenRouter…) or `anthropic` |
+| `LLM_MODEL` | No | Empty: the provider's default (`deepseek-flash`; `claude-haiku-5-5` for `anthropic`). Required for `openai` and `openai-compatible` |
+| `LLM_API_KEY` | Yes, except a keyless local server | The provider's API key, for summarization |
+| `LLM_BASE_URL` | Only for `openai-compatible` | e.g. `http://localhost:11434/v1`; overrides the default URL of `deepseek` and `openai` |
 | `AGENT_ID` | No | Assigned by the marketplace after registration |
 | `PORT` | No | Server port (default: 7003) |
 | `LOG_LEVEL` | No | Logging level (default: INFO) |
