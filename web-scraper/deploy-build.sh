@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the web-scraper agent for a deployment without Docker (a PaaS build step such as
 # Render's Build Command, or a plain VPS). Run from anywhere:
-#   bash examples/service-agents/web-scraper/deploy-build.sh
+#   bash web-scraper/deploy-build.sh
 #
 #   1. Find uv: the one on PATH, or a pinned uv installed into a throwaway venv.
 #   2. Create .venv on PYTHON_VERSION and install requirements.txt into it, without the

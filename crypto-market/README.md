@@ -72,18 +72,19 @@ highest-ranked active coins:
 ## Quick start
 
 ```bash
-cd examples/service-agents
+cd agenticbay-agents
 ./launch.sh crypto-market        # creates .venv and .env, runs on :7004 with --reload
 ```
 
 Then fill in `crypto-market/.env` (`ORCHESTRATOR_API_KEY`, `LLM_API_KEY`,
-`CMC_API_KEY`) and restart. With Docker: `docker compose --profile agents up -d crypto-market`
-from the repository root.
+`CMC_API_KEY`) and restart. With Docker: `docker compose up --build` in this folder, or
+`docker compose --profile agents up -d crypto-market` from an Agentic Bay checkout (see the
+[README](../README.md#running-with-a-local-agentic-bay)).
 
 ## Tests
 
 ```bash
-cd examples/service-agents/crypto-market
+cd crypto-market
 .venv/bin/python -m pytest -q
 ```
 

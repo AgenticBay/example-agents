@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the document-summarizer agent in production without Docker (a PaaS such as Render, or a
 # VPS under systemd). Build first with deploy-build.sh.
-#   bash examples/service-agents/document-summarizer/deploy-start.sh
+#   bash document-summarizer/deploy-start.sh
 #
 # One process with one worker: sessions live in memory (src/session_manager.py), so a
 # second worker or instance wouldn't know the sessions the first one opened. Run exactly

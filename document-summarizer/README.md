@@ -22,7 +22,7 @@ A fully functional Agentic Bay service agent that accepts text documents and ret
 
 ```bash
 # 1. Clone / copy this directory
-cd examples/service-agents/document-summarizer
+cd document-summarizer
 
 # 2. Create a virtual environment
 python -m venv .venv

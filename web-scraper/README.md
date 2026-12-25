@@ -22,7 +22,7 @@ and returns clean page text, metadata, and optional links.
 ## Quick Start
 
 ```bash
-cd examples/service-agents/web-scraper
+cd web-scraper
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

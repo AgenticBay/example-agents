@@ -13,7 +13,7 @@ topic and optional source URLs.
 ## Quick Start
 
 ```bash
-cd examples/service-agents/research
+cd research
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

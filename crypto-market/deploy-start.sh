@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the crypto-market agent in production without Docker (a PaaS such as Render, or a
 # VPS under systemd). Build first with deploy-build.sh.
-#   bash examples/service-agents/crypto-market/deploy-start.sh
+#   bash crypto-market/deploy-start.sh
 #
 # One process with one worker: sessions live in memory (src/session_manager.py), so a
 # second worker or instance wouldn't know the sessions the first one opened. Run exactly
